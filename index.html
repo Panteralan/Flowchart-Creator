@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagramas de Flujo — Prof. Alan Placeres</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f0f4ff;
+    --panel: #ffffff;
+    --accent: #3B5BDB;
+    --accent2: #7048E8;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --border: #e2e8f0;
+    --shadow: 0 4px 24px rgba(59,91,219,0.10);
+    --radius: 14px;
+
+    --color-inicio: #d1fae5;
+    --border-inicio: #059669;
+    --color-proceso: #dbeafe;
+    --border-proceso: #2563eb;
+    --color-decision: #fef3c7;
+    --border-decision: #d97706;
+    --color-io: #ede9fe;
+    --border-io: #7c3aed;
+    --color-flecha: #fee2e2;
+    --border-flecha: #dc2626;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #3B5BDB 60%, #7048E8 100%);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 16px rgba(59,91,219,0.3);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: white;
+    letter-spacing: -0.3px;
+  }
+  header p { font-size: 0.72rem; color: rgba(255,255,255,0.7); margin-top: 1px; }
+  .header-actions { display: flex; gap: 8px; }
+  .btn {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .btn-ghost {
+    background: rgba(255,255,255,0.15);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .btn-ghost:hover { background: rgba(255,255,255,0.28); }
+  .btn-danger { background: #fee2e2; color: #991b1b; }
+  .btn-danger:hover { background: #fecaca; }
+
+  /* ── Layout ── */
+  .workspace { display: flex; flex: 1; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: 190px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 10px;
+    gap: 6px;
+    overflow-y: auto;
+    flex-shrink: 0;
+    box-shadow: 2px 0 12px rgba(0,0,0,0.04);
+  }
+  .sidebar-title {
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--muted);
+    padding: 0 4px 6px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+  .sym-card {
+    border-radius: 10px;
+    padding: 8px 10px;
+    cursor: grab;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 2px solid transparent;
+    transition: all .15s;
+    user-select: none;
+  }
+  .sym-card:hover { transform: translateX(3px); border-color: currentColor; }
+  .sym-card:active { cursor: grabbing; }
+
+  .sym-card.inicio   { background: var(--color-inicio);  color: var(--border-inicio); }
+  .sym-card.proceso  { background: var(--color-proceso); color: var(--border-proceso); }
+  .sym-card.decision { background: var(--color-decision);color: var(--border-decision); }
+  .sym-card.io       { background: var(--color-io);      color: var(--border-io); }
+
+  .sym-icon { width: 34px; height: 26px; flex-shrink: 0; }
+  .sym-label { font-size: 0.78rem; font-weight: 700; line-height: 1.2; }
+  .sym-sub   { font-size: 0.64rem; font-weight: 400; opacity: .75; }
+
+  .sidebar-hint {
+    margin-top: auto;
+    background: #f0f4ff;
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 0.68rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .sidebar-hint strong { color: var(--accent); }
+
+  /* ── Canvas area ── */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 20px 20px, #c7d2fe 1.5px, transparent 1.5px);
+    background-size: 28px 28px;
+    background-color: var(--bg);
+  }
+  #canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+
+  /* ── Nodes ── */
+  .node {
+    position: absolute;
+    cursor: move;
+    user-select: none;
+  }
+  .node svg { display: block; overflow: visible; }
+  .node-text {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    font-family: 'Nunito', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: #1a1a2e;
+    pointer-events: none;
+    width: 80%;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .node.selected > svg rect,
+  .node.selected > svg ellipse,
+  .node.selected > svg polygon,
+  .node.selected > svg path {
+    filter: drop-shadow(0 0 6px rgba(59,91,219,0.7));
+  }
+  .node .port {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: white;
+    border: 2.5px solid var(--accent);
+    transform: translate(-50%, -50%);
+    cursor: crosshair;
+    z-index: 5;
+    transition: transform .1s, background .1s;
+  }
+  .node .port:hover { background: var(--accent); transform: translate(-50%,-50%) scale(1.3); }
+  .node .port.top    { top: 0%;  left: 50%; }
+  .node .port.bottom { top: 100%; left: 50%; }
+  .node .port.left   { top: 50%; left: 0%; }
+  .node .port.right  { top: 50%; left: 100%; }
+  /* diamond extra ports */
+  .node .port.dtop    { top: 0%;  left: 50%; }
+  .node .port.dbottom { top: 100%; left: 50%; }
+  .node .port.dleft   { top: 50%; left: 0%; }
+  .node .port.dright  { top: 50%; left: 100%; }
+
+  /* ── Toolbar strip ── */
+  .toolbar {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: white;
+    border-radius: 40px;
+    padding: 6px 14px;
+    display: flex;
+    gap: 4px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.14);
+    z-index: 20;
+  }
+  .tool-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .12s;
+    position: relative;
+  }
+  .tool-btn:hover { background: #f0f4ff; }
+  .tool-btn.active { background: var(--accent); color: white; }
+  .tool-btn[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%; transform: translateX(-50%);
+    background: #1a1a2e;
+    color: white;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 5px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* ── Modal edición ── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.3);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white;
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 320px;
+    box-shadow: var(--shadow);
+    animation: popIn .15s ease;
+  }
+  @keyframes popIn { from { transform: scale(.92); opacity:0; } to { transform: scale(1); opacity:1; } }
+  .modal h3 { font-size: 1rem; font-weight: 800; margin-bottom: 12px; }
+  .modal textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.9rem;
+    resize: none;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .modal textarea:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #2f4ac0; }
+
+  /* ── Arrow mode cursor ── */
+  .canvas-wrap.arrow-mode { cursor: crosshair; }
+
+  /* ── Label on arrow ── */
+  .arrow-label {
+    position: absolute;
+    background: white;
+    border: 1.5px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>✏️ Constructor de Diagramas de Flujo</h1>
+    <p>Prof. Alan Placeres — Práctico 4</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" onclick="exportPNG()">⬇️ Guardar imagen</button>
+    <button class="btn btn-danger" onclick="clearAll()">🗑️ Limpiar todo</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-title">Símbolos</div>
+
+    <div class="sym-card inicio" draggable="true" data-type="inicio"
+         ondragstart="onDragStart(event)" onclick="addNodeCenter('inicio')">
+      <svg class="sym-icon" viewBox="0 0 50 28">
+        <ellipse cx="25" cy="14" rx="23" ry="12" fill="#d1fae5" stroke="#059669" stroke-width="2.5"/>
+      </svg>
+      <div><div class="sym-label">Inicio / Fin</div><div class="sym-sub">Óvalo</div></div>
+    </div>
+
+    <div class="sym-card proceso" draggable="true" data-type="proceso"
+         ondragstart="onDragStart(event)" onclick="addNodeCenter('proceso')">
+      <svg class="sym-icon" viewBox="0 0 50 28">
+        <rect x="3" y="4" width="44" height="20" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
+      </svg>
+      <div><div class="sym-label">Proceso</div><div class="sym-sub">Rectángulo</div></div>
+    </div>
+
+    <div class="sym-card decision" draggable="true" data-type="decision"
+         ondragstart="onDragStart(event)" onclick="addNodeCenter('decision')">
+      <svg class="sym-icon" viewBox="-18 0 86 28">
+        <polygon points="25,2 48,14 25,26 2,14" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/>
+        <text x="-1" y="17" text-anchor="end" font-family="Nunito,sans-serif" font-size="7.5" font-weight="800" fill="#dc2626">NO</text>
+        <text x="51" y="17" text-anchor="start" font-family="Nunito,sans-serif" font-size="7.5" font-weight="800" fill="#059669">SÍ</text>
+      </svg>
+      <div><div class="sym-label">Decisión</div><div class="sym-sub">NO ← | → SÍ</div></div>
+    </div>
+
+    <div class="sym-card" style="background:#ffe4cc;color:#c2410c" draggable="true" data-type="repeticion"
+         ondragstart="onDragStart(event)" onclick="addNodeCenter('repeticion')">
+      <svg class="sym-icon" viewBox="-18 0 86 28">
+        <polygon points="25,2 48,14 25,26 2,14" fill="#ffe4cc" stroke="#c2410c" stroke-width="2.5"/>
+        <text x="-1" y="17" text-anchor="end" font-family="Nunito,sans-serif" font-size="7" font-weight="800" fill="#c2410c">rep.</text>
+      </svg>
+      <div><div class="sym-label">Repetición</div><div class="sym-sub">← repetir</div></div>
+    </div>
+
+    <div class="sym-card io" draggable="true" data-type="io"
+         ondragstart="onDragStart(event)" onclick="addNodeCenter('io')">
+      <svg class="sym-icon" viewBox="0 0 50 28">
+        <polygon points="10,4 47,4 40,24 3,24" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/>
+      </svg>
+      <div><div class="sym-label">Entrada/Salida</div><div class="sym-sub">Paralelogramo</div></div>
+    </div>
+
+    <div class="sidebar-hint">
+      <strong>Cómo usar:</strong><br>
+      • Arrastrá un símbolo al lienzo<br>
+      • Hacé clic en un símbolo para editarlo<br>
+      • Usá 🔗 para conectar dos símbolos<br>
+      • Presioná <strong>Del</strong> para borrar
+    </div>
+  </aside>
+
+  <!-- Canvas -->
+  <div class="canvas-wrap" id="canvasWrap"
+       ondragover="event.preventDefault()"
+       ondrop="onDrop(event)">
+    <svg id="svgLayer" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible;">
+      <defs>
+        <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#3B5BDB"/>
+        </marker>
+        <marker id="arrowhead-preview" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+          <polygon points="0 0, 8 3, 0 6" fill="#94a3b8"/>
+        </marker>
+      </defs>
+      <g id="arrowsGroup"></g>
+      <line id="previewLine" x1="0" y1="0" x2="0" y2="0"
+            stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,4"
+            marker-end="url(#arrowhead-preview)" display="none"/>
+    </svg>
+    <div id="nodesLayer" style="position:absolute;top:0;left:0;width:100%;height:100%;z-index:3;"></div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <button class="tool-btn" id="btnSelect" title="Seleccionar (S)" onclick="setMode('select')">🖱️</button>
+      <button class="tool-btn" id="btnArrow" title="Conectar con flecha (C)" onclick="setMode('arrow')">🔗</button>
+      <button class="tool-btn" title="Deshacer (Ctrl+Z)" onclick="undo()">↩️</button>
+      <button class="tool-btn" title="Borrar seleccionado (Del)" onclick="deleteSelected()">❌</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>✏️ Editar texto</h3>
+    <textarea id="modalInput" rows="3" placeholder="Escribí el texto del símbolo..."></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" style="color:#6b7280;background:#f3f4f6" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveModal()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+let nodes = [];
+let arrows = [];
+let selectedNode = null;
+let selectedArrow = null;
+let mode = 'select'; // 'select' | 'arrow'
+let arrowStart = null; // { nodeId, port }
+let dragging = null;
+let dragOffset = { x: 0, y: 0 };
+let editingNodeId = null;
+let history = [];
+let nodeCounter = 0;
+let arrowCounter = 0;
+
+// ── Config per type ───────────────────────────────────────────────────────
+const NODE_W = 130, NODE_H = 70;
+
+function typeConfig(type) {
+  return {
+    inicio:     { fill: '#d1fae5', stroke: '#059669', label: 'INICIO' },
+    proceso:    { fill: '#dbeafe', stroke: '#2563eb', label: 'Proceso' },
+    decision:   { fill: '#fef3c7', stroke: '#d97706', label: '¿Condición?' },
+    repeticion: { fill: '#ffe4cc', stroke: '#c2410c', label: '¿Repetir?' },
+    io:         { fill: '#ede9fe', stroke: '#7c3aed', label: 'Entrada/Salida' },
+  }[type];
+}
+
+// ── Mode ──────────────────────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.getElementById('btnSelect').classList.toggle('active', m === 'select');
+  document.getElementById('btnArrow').classList.toggle('active', m === 'arrow');
+  document.getElementById('canvasWrap').classList.toggle('arrow-mode', m === 'arrow');
+  if (m !== 'arrow') { arrowStart = null; hidePreview(); }
+}
+
+// ── Drag from sidebar ─────────────────────────────────────────────────────
+let dragType = null;
+function onDragStart(e) {
+  dragType = e.currentTarget.dataset.type;
+}
+function onDrop(e) {
+  if (!dragType) return;
+  const rect = document.getElementById('canvasWrap').getBoundingClientRect();
+  const x = e.clientX - rect.left - NODE_W / 2;
+  const y = e.clientY - rect.top  - NODE_H / 2;
+  saveHistory();
+  createNode(dragType, x, y);
+  dragType = null;
+}
+
+// ── Add node at center (click on sidebar) ─────────────────────────────────
+function addNodeCenter(type) {
+  const wrap = document.getElementById('canvasWrap');
+  const x = wrap.offsetWidth  / 2 - NODE_W / 2 + (Math.random()-0.5)*60;
+  const y = wrap.offsetHeight / 2 - NODE_H / 2 + (Math.random()-0.5)*60;
+  saveHistory();
+  createNode(type, x, y);
+}
+
+// ── Create node ───────────────────────────────────────────────────────────
+function createNode(type, x, y, id, text) {
+  const cfg = typeConfig(type);
+  const nid = id || ('n' + (++nodeCounter));
+  const nodeText = text !== undefined ? text : cfg.label;
+
+  const node = { id: nid, type, x, y, w: NODE_W, h: NODE_H, text: nodeText };
+  nodes.push(node);
+
+  const el = document.createElement('div');
+  el.className = 'node';
+  el.id = 'node-' + nid;
+  el.style.cssText = `left:${x}px;top:${y}px;width:${NODE_W}px;height:${NODE_H}px;`;
+
+  // SVG shape
+  el.innerHTML = nodeSVG(type, cfg) + `<div class="node-text">${nodeText}</div>` + nodePorts(type);
+
+  // Events
+  el.addEventListener('mousedown', (e) => onNodeMouseDown(e, nid));
+  el.addEventListener('dblclick',  (e) => { e.stopPropagation(); openModal(nid); });
+
+  // Port events
+  el.querySelectorAll('.port').forEach(port => {
+    port.addEventListener('mousedown', (e) => onPortMouseDown(e, nid, port.dataset.port));
+    port.addEventListener('mouseup',   (e) => onPortMouseUp(e, nid, port.dataset.port));
+  });
+
+  document.getElementById('nodesLayer').appendChild(el);
+  return node;
+}
+
+function nodeSVG(type, cfg) {
+  const w = NODE_W, h = NODE_H;
+  const s = cfg.stroke, f = cfg.fill;
+  if (type === 'inicio') {
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <ellipse cx="${w/2}" cy="${h/2}" rx="${w/2-3}" ry="${h/2-3}" fill="${f}" stroke="${s}" stroke-width="2.5"/>
+    </svg>`;
+  } else if (type === 'proceso') {
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <rect x="3" y="3" width="${w-6}" height="${h-6}" rx="5" fill="${f}" stroke="${s}" stroke-width="2.5"/>
+    </svg>`;
+  } else if (type === 'decision') {
+    const cx=w/2, cy=h/2;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="visible">
+      <polygon points="${cx},3 ${w-3},${cy} ${cx},${h-3} 3,${cy}" fill="${f}" stroke="${s}" stroke-width="2.5"/>
+      <text x="-6" y="${cy+4}" text-anchor="end" font-family="Nunito,sans-serif" font-size="10" font-weight="800" fill="#dc2626">◀ NO</text>
+      <text x="${w+6}" y="${cy+4}" text-anchor="start" font-family="Nunito,sans-serif" font-size="10" font-weight="800" fill="#059669">SÍ ▶</text>
+    </svg>`;
+  } else if (type === 'repeticion') {
+    const cx=w/2, cy=h/2;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="visible">
+      <polygon points="${cx},3 ${w-3},${cy} ${cx},${h-3} 3,${cy}" fill="${f}" stroke="${s}" stroke-width="2.5"/>
+      <text x="-6" y="${cy+4}" text-anchor="end" font-family="Nunito,sans-serif" font-size="9" font-weight="800" fill="#c2410c">◀ repetir</text>
+    </svg>`;
+  } else if (type === 'io') {
+    const sk=14;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+      <polygon points="${sk},3 ${w-3},3 ${w-sk},${h-3} 3,${h-3}" fill="${f}" stroke="${s}" stroke-width="2.5"/>
+    </svg>`;
+  }
+}
+
+function nodePorts(type) {
+  if (type === 'decision' || type === 'repeticion') {
+    return `<div class="port dtop"    data-port="top"></div>
+            <div class="port dbottom" data-port="bottom"></div>
+            <div class="port dleft"   data-port="left"></div>
+            <div class="port dright"  data-port="right"></div>`;
+  }
+  return `<div class="port top"    data-port="top"></div>
+          <div class="port bottom" data-port="bottom"></div>
+          <div class="port left"   data-port="left"></div>
+          <div class="port right"  data-port="right"></div>`;
+}
+
+// ── Port position helpers ─────────────────────────────────────────────────
+function portPos(node, portName) {
+  const { x, y, w, h } = node;
+  const map = {
+    top:    { x: x + w/2, y },
+    bottom: { x: x + w/2, y: y + h },
+    left:   { x,          y: y + h/2 },
+    right:  { x: x + w,   y: y + h/2 },
+  };
+  return map[portName] || map.bottom;
+}
+
+// ── Node drag ─────────────────────────────────────────────────────────────
+function onNodeMouseDown(e, nid) {
+  if (e.target.classList.contains('port')) return;
+  if (mode === 'arrow') return;
+  e.stopPropagation();
+  selectNode(nid);
+  dragging = nid;
+  const node = nodes.find(n => n.id === nid);
+  dragOffset = { x: e.clientX - node.x, y: e.clientY - node.y };
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup',   onMouseUp);
+}
+function onMouseMove(e) {
+  if (!dragging) return;
+  const wrap = document.getElementById('canvasWrap').getBoundingClientRect();
+  const node = nodes.find(n => n.id === dragging);
+  node.x = e.clientX - dragOffset.x;
+  node.y = e.clientY - dragOffset.y;
+  const el = document.getElementById('node-' + dragging);
+  el.style.left = node.x + 'px';
+  el.style.top  = node.y + 'px';
+  redrawArrows();
+}
+function onMouseUp() {
+  dragging = null;
+  document.removeEventListener('mousemove', onMouseMove);
+  document.removeEventListener('mouseup',   onMouseUp);
+}
+
+// ── Selection ─────────────────────────────────────────────────────────────
+function selectNode(nid) {
+  deselectAll();
+  selectedNode = nid;
+  document.getElementById('node-' + nid)?.classList.add('selected');
+}
+function deselectAll() {
+  selectedNode = null;
+  selectedArrow = null;
+  document.querySelectorAll('.node.selected').forEach(el => el.classList.remove('selected'));
+  document.querySelectorAll('.arrow-line.selected').forEach(el => {
+    el.setAttribute('stroke', '#3B5BDB');
+    el.classList.remove('selected');
+  });
+}
+
+// ── Arrow drawing ─────────────────────────────────────────────────────────
+function onPortMouseDown(e, nid, port) {
+  e.stopPropagation();
+  if (mode !== 'arrow') { setMode('arrow'); }
+  arrowStart = { nodeId: nid, port };
+  const pos = portPos(nodes.find(n=>n.id===nid), port);
+  const preview = document.getElementById('previewLine');
+  preview.setAttribute('x1', pos.x); preview.setAttribute('y1', pos.y);
+  preview.setAttribute('x2', pos.x); preview.setAttribute('y2', pos.y);
+  preview.setAttribute('display', 'block');
+  document.addEventListener('mousemove', onPreviewMove);
+}
+function onPreviewMove(e) {
+  if (!arrowStart) return;
+  const rect = document.getElementById('canvasWrap').getBoundingClientRect();
+  const preview = document.getElementById('previewLine');
+  preview.setAttribute('x2', e.clientX - rect.left);
+  preview.setAttribute('y2', e.clientY - rect.top);
+}
+function onPortMouseUp(e, nid, port) {
+  e.stopPropagation();
+  if (!arrowStart) { cancelArrow(); return; }
+
+  // Allow self-loop but not from/to exact same port
+  const isSelfLoop = arrowStart.nodeId === nid;
+  if (isSelfLoop && arrowStart.port === port) { cancelArrow(); return; }
+
+  saveHistory();
+
+  // Auto-label based on node type and port
+  let autoLabel = '';
+  const fromNode = nodes.find(n => n.id === arrowStart.nodeId);
+  if (fromNode) {
+    const p = arrowStart.port;
+    if (fromNode.type === 'decision') {
+      if (p === 'left')  autoLabel = 'NO';
+      else if (p === 'right') autoLabel = 'SÍ';
+    } else if (fromNode.type === 'repeticion') {
+      if (p === 'left') autoLabel = 'repetir';
+    }
+  }
+
+  createArrow(arrowStart.nodeId, arrowStart.port, nid, port, null, autoLabel);
+  cancelArrow();
+}
+function cancelArrow() {
+  arrowStart = null;
+  hidePreview();
+  document.removeEventListener('mousemove', onPreviewMove);
+}
+function hidePreview() {
+  document.getElementById('previewLine').setAttribute('display','none');
+}
+
+function createArrow(fromId, fromPort, toId, toPort, id, label) {
+  const aid = id || ('a' + (++arrowCounter));
+  const arrow = { id: aid, from: fromId, fromPort, to: toId, toPort, label: label || '' };
+  arrows.push(arrow);
+  drawArrow(arrow);
+  return arrow;
+}
+
+function drawArrow(arrow) {
+  const fromNode = nodes.find(n => n.id === arrow.from);
+  const toNode   = nodes.find(n => n.id === arrow.to);
+  if (!fromNode || !toNode) return;
+
+  const p1 = portPos(fromNode, arrow.fromPort);
+  const p2 = portPos(toNode,   arrow.toPort);
+  const isSelfLoop = arrow.from === arrow.to;
+
+  let d, labelX, labelY;
+
+  if (isSelfLoop) {
+    // Self-loop: draw a round loop off to the left side
+    const loopR = 44;
+    const ox = p1.x - loopR * 2.2;
+    const oy = (p1.y + p2.y) / 2;
+    d = `M ${p1.x} ${p1.y} C ${ox} ${p1.y}, ${ox} ${p2.y}, ${p2.x} ${p2.y}`;
+    labelX = ox - 10;
+    labelY = oy - 10;
+  } else {
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const cx1 = p1.x + dx * 0.4, cy1 = p1.y;
+    const cx2 = p1.x + dx * 0.6, cy2 = p2.y;
+    d = `M ${p1.x} ${p1.y} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${p2.x} ${p2.y}`;
+    // Label near the start (close to the port it leaves from)
+    labelX = p1.x + dx * 0.18;
+    labelY = p1.y + dy * 0.18 - 14;
+  }
+
+  let pathEl = document.getElementById('arrow-' + arrow.id);
+  if (!pathEl) {
+    pathEl = document.createElementNS('http://www.w3.org/2000/svg','path');
+    pathEl.id = 'arrow-' + arrow.id;
+    pathEl.classList.add('arrow-line');
+    pathEl.setAttribute('fill', 'none');
+    pathEl.setAttribute('stroke', '#3B5BDB');
+    pathEl.setAttribute('stroke-width', '2.2');
+    pathEl.setAttribute('marker-end', 'url(#arrowhead)');
+    pathEl.style.cursor = 'pointer';
+    pathEl.addEventListener('click', () => selectArrow(arrow.id));
+    document.getElementById('arrowsGroup').appendChild(pathEl);
+  }
+  pathEl.setAttribute('d', d);
+
+  // Label: always show if present, positioned near origin port
+  let labelEl = document.getElementById('alabel-' + arrow.id);
+  if (!labelEl) {
+    labelEl = document.createElement('div');
+    labelEl.id = 'alabel-' + arrow.id;
+    labelEl.className = 'arrow-label';
+    labelEl.addEventListener('dblclick', () => editArrowLabel(arrow.id));
+    document.getElementById('nodesLayer').appendChild(labelEl);
+  }
+  labelEl.style.left = labelX + 'px';
+  labelEl.style.top  = labelY + 'px';
+  labelEl.textContent = arrow.label;
+  labelEl.style.display = arrow.label ? 'block' : 'none';
+}
+
+function redrawArrows() {
+  arrows.forEach(a => drawArrow(a));
+}
+
+function selectArrow(aid) {
+  deselectAll();
+  selectedArrow = aid;
+  const el = document.getElementById('arrow-' + aid);
+  if (el) { el.setAttribute('stroke','#dc2626'); el.classList.add('selected'); }
+}
+
+function editArrowLabel(aid) {
+  const arrow = arrows.find(a => a.id === aid);
+  if (!arrow) return;
+  const lbl = prompt('Etiqueta de la flecha (ej: SÍ / NO):', arrow.label || '');
+  if (lbl !== null) {
+    arrow.label = lbl;
+    drawArrow(arrow);
+  }
+}
+
+// ── Canvas click: deselect ────────────────────────────────────────────────
+document.getElementById('canvasWrap').addEventListener('mousedown', (e) => {
+  if (e.target === document.getElementById('canvasWrap') ||
+      e.target === document.getElementById('nodesLayer') ||
+      e.target.id === 'svgLayer') {
+    deselectAll();
+    if (mode === 'arrow') cancelArrow();
+  }
+});
+
+// ── Edit modal ────────────────────────────────────────────────────────────
+function openModal(nid) {
+  editingNodeId = nid;
+  const node = nodes.find(n => n.id === nid);
+  document.getElementById('modalInput').value = node.text;
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('modalInput').focus(), 50);
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  editingNodeId = null;
+}
+function saveModal() {
+  if (!editingNodeId) return;
+  const text = document.getElementById('modalInput').value.trim();
+  const node = nodes.find(n => n.id === editingNodeId);
+  node.text = text || typeConfig(node.type).label;
+  const el = document.getElementById('node-' + editingNodeId);
+  el.querySelector('.node-text').textContent = node.text;
+  closeModal();
+}
+document.getElementById('modalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveModal(); }
+  if (e.key === 'Escape') closeModal();
+});
+document.getElementById('modalOverlay').addEventListener('mousedown', e => {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+});
+
+// ── Delete ────────────────────────────────────────────────────────────────
+function deleteSelected() {
+  saveHistory();
+  if (selectedNode) {
+    const nid = selectedNode;
+    nodes = nodes.filter(n => n.id !== nid);
+    document.getElementById('node-' + nid)?.remove();
+    // remove connected arrows
+    arrows.filter(a => a.from === nid || a.to === nid).forEach(a => removeArrowEl(a.id));
+    arrows = arrows.filter(a => a.from !== nid && a.to !== nid);
+    selectedNode = null;
+  }
+  if (selectedArrow) {
+    const aid = selectedArrow;
+    arrows = arrows.filter(a => a.id !== aid);
+    removeArrowEl(aid);
+    selectedArrow = null;
+  }
+}
+function removeArrowEl(aid) {
+  document.getElementById('arrow-' + aid)?.remove();
+  document.getElementById('alabel-' + aid)?.remove();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (document.activeElement.tagName !== 'TEXTAREA' &&
+        document.activeElement.tagName !== 'INPUT') {
+      deleteSelected();
+    }
+  }
+  if (e.key === 's' || e.key === 'S') setMode('select');
+  if (e.key === 'c' || e.key === 'C') setMode('arrow');
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') undo();
+});
+
+// ── History ───────────────────────────────────────────────────────────────
+function saveHistory() {
+  history.push(JSON.stringify({ nodes, arrows }));
+  if (history.length > 30) history.shift();
+}
+function undo() {
+  if (!history.length) return;
+  const state = JSON.parse(history.pop());
+  // clear
+  document.getElementById('nodesLayer').innerHTML = '';
+  document.getElementById('arrowsGroup').innerHTML = '';
+  nodes = []; arrows = [];
+  // restore
+  state.nodes.forEach(n => createNode(n.type, n.x, n.y, n.id, n.text));
+  state.arrows.forEach(a => createArrow(a.from, a.fromPort, a.to, a.toPort, a.id, a.label));
+}
+
+// ── Clear ─────────────────────────────────────────────────────────────────
+function clearAll() {
+  if (!confirm('¿Borrar todo el diagrama?')) return;
+  saveHistory();
+  document.getElementById('nodesLayer').innerHTML = '';
+  document.getElementById('arrowsGroup').innerHTML = '';
+  nodes = []; arrows = [];
+}
+
+// ── Export PNG ────────────────────────────────────────────────────────────
+function exportPNG() {
+  const wrap = document.getElementById('canvasWrap');
+  const W = wrap.offsetWidth, H = wrap.offsetHeight;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // Background with dot grid
+  ctx.fillStyle = '#f0f4ff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#c7d2fe';
+  for (let gx = 20; gx < W; gx += 28)
+    for (let gy = 20; gy < H; gy += 28) {
+      ctx.beginPath(); ctx.arc(gx, gy, 1.5, 0, Math.PI*2); ctx.fill();
+    }
+
+  // Draw arrows
+  arrows.forEach(a => {
+    const fn = nodes.find(n => n.id === a.from);
+    const tn = nodes.find(n => n.id === a.to);
+    if (!fn || !tn) return;
+    const p1 = portPos(fn, a.fromPort);
+    const p2 = portPos(tn, a.toPort);
+    const isSelfLoop = a.from === a.to;
+
+    let labelX, labelY;
+    ctx.strokeStyle = '#3B5BDB'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+
+    if (isSelfLoop) {
+      const loopR = 44;
+      const ox = p1.x - loopR * 2.2;
+      ctx.moveTo(p1.x, p1.y);
+      ctx.bezierCurveTo(ox, p1.y, ox, p2.y, p2.x, p2.y);
+      labelX = ox - 10; labelY = (p1.y + p2.y) / 2 - 10;
+    } else {
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const cx1 = p1.x + dx * 0.4, cy1 = p1.y;
+      const cx2 = p1.x + dx * 0.6, cy2 = p2.y;
+      ctx.moveTo(p1.x, p1.y);
+      ctx.bezierCurveTo(cx1, cy1, cx2, cy2, p2.x, p2.y);
+      labelX = p1.x + dx * 0.18;
+      labelY = p1.y + dy * 0.18 - 14;
+    }
+    ctx.stroke();
+
+    // Arrowhead
+    const t = 0.98;
+    let ax, ay;
+    if (isSelfLoop) {
+      const ox = p1.x - 44 * 2.2;
+      ax = Math.pow(1-t,3)*p1.x + 3*Math.pow(1-t,2)*t*ox + 3*(1-t)*t*t*ox + t*t*t*p2.x;
+      ay = Math.pow(1-t,3)*p1.y + 3*Math.pow(1-t,2)*t*p1.y + 3*(1-t)*t*t*p2.y + t*t*t*p2.y;
+    } else {
+      const dx = p2.x-p1.x, dy = p2.y-p1.y;
+      const cx1=p1.x+dx*0.4, cx2=p1.x+dx*0.6;
+      ax = Math.pow(1-t,3)*p1.x + 3*Math.pow(1-t,2)*t*cx1 + 3*(1-t)*t*t*cx2 + t*t*t*p2.x;
+      ay = Math.pow(1-t,3)*p1.y + 3*Math.pow(1-t,2)*t*p1.y + 3*(1-t)*t*t*p2.y + t*t*t*p2.y;
+    }
+    const angle = Math.atan2(p2.y - ay, p2.x - ax);
+    ctx.fillStyle = '#3B5BDB';
+    ctx.beginPath();
+    ctx.moveTo(p2.x, p2.y);
+    ctx.lineTo(p2.x - 10*Math.cos(angle-0.4), p2.y - 10*Math.sin(angle-0.4));
+    ctx.lineTo(p2.x - 10*Math.cos(angle+0.4), p2.y - 10*Math.sin(angle+0.4));
+    ctx.closePath(); ctx.fill();
+
+    // Arrow label
+    if (a.label) {
+      ctx.font = 'bold 11px sans-serif';
+      const tw = ctx.measureText(a.label).width;
+      ctx.fillStyle = 'white';
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(labelX - tw/2 - 5, labelY - 10, tw + 10, 18, 4);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = a.label === 'SÍ' ? '#059669' : (a.label === 'NO' ? '#dc2626' : '#1a1a2e');
+      ctx.textAlign = 'center';
+      ctx.fillText(a.label, labelX, labelY + 3);
+      ctx.textAlign = 'left';
+    }
+  });
+
+  // Draw nodes
+  nodes.forEach(n => {
+    const cfg = typeConfig(n.type);
+    const { x, y, w, h } = n;
+    ctx.fillStyle = cfg.fill;
+    ctx.strokeStyle = cfg.stroke;
+    ctx.lineWidth = 2.5;
+
+    if (n.type === 'inicio') {
+      ctx.beginPath();
+      ctx.ellipse(x+w/2, y+h/2, w/2-3, h/2-3, 0, 0, Math.PI*2);
+      ctx.fill(); ctx.stroke();
+    } else if (n.type === 'proceso') {
+      ctx.beginPath();
+      ctx.roundRect(x+3, y+3, w-6, h-6, 5);
+      ctx.fill(); ctx.stroke();
+    } else if (n.type === 'decision' || n.type === 'repeticion') {
+      ctx.beginPath();
+      ctx.moveTo(x+w/2, y+3);
+      ctx.lineTo(x+w-3, y+h/2);
+      ctx.lineTo(x+w/2, y+h-3);
+      ctx.lineTo(x+3, y+h/2);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.font = 'bold 9px sans-serif';
+      if (n.type === 'decision') {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#dc2626';
+        ctx.fillText('◀ NO', x-4, y+h/2+4);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#059669';
+        ctx.fillText('SÍ ▶', x+w+4, y+h/2+4);
+      } else {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#c2410c';
+        ctx.fillText('◀ repetir', x-4, y+h/2+4);
+      }
+      ctx.textAlign = 'left';
+    } else if (n.type === 'io') {
+      const sk = 14;
+      ctx.beginPath();
+      ctx.moveTo(x+sk, y+3);
+      ctx.lineTo(x+w-3, y+3);
+      ctx.lineTo(x+w-sk, y+h-3);
+      ctx.lineTo(x+3, y+h-3);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+
+    // Node text
+    ctx.fillStyle = '#1a1a2e';
+    ctx.font = 'bold 11px Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const maxW = w * 0.8;
+    const words = n.text.split(' ');
+    let lines = [], line = '';
+    words.forEach(word => {
+      const test = line ? line + ' ' + word : word;
+      if (ctx.measureText(test).width > maxW && line) {
+        lines.push(line); line = word;
+      } else line = test;
+    });
+    lines.push(line);
+    const lh = 14;
+    const startY = y + h/2 - (lines.length-1)*lh/2;
+    lines.forEach((l, i) => ctx.fillText(l, x+w/2, startY + i*lh));
+    ctx.textAlign = 'left';
+  });
+
+  const a = document.createElement('a');
+  a.download = 'diagrama_de_flujo.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+// ── Init: sample diagram ──────────────────────────────────────────────────
+(function init() {
+  setMode('select');
+  const cx = 320, top = 30;
+  const gap = 88;
+  createNode('inicio',     cx, top,        'demo1', 'INICIO');
+  createNode('proceso',    cx, top+gap,    'demo2', 'contador = 0');
+  createNode('repeticion', cx, top+gap*2,  'demo3', 'contador < 4?');
+  createNode('proceso',    cx, top+gap*3,  'demo4', 'Mover 10 pasos / Girar 90°');
+  createNode('proceso',    cx, top+gap*4,  'demo5', 'contador + 1');
+  createNode('inicio',     cx, top+gap*5,  'demo6', 'FIN');
+
+  createArrow('demo1','bottom','demo2','top',  'da1','');
+  createArrow('demo2','bottom','demo3','top',  'da2','');
+  createArrow('demo3','bottom','demo4','top',  'da3','');
+  createArrow('demo4','bottom','demo5','top',  'da4','');
+  createArrow('demo5','left',  'demo3','left', 'da5','repetir');
+  createArrow('demo3','right', 'demo6','top',  'da6','');
+})();
+</script>
+</body>
+</html>
